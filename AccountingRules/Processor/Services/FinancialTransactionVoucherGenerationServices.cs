@@ -67,19 +67,14 @@ namespace Empiria.FinancialAccounting.AccountingRules.Processor.Services {
 
       var guide = AccountingGuide.ParseWithCode(transaction.TransactionType.Key);
 
-      var area = transaction.Payload.Get<string>("orgUnitCode");
-
-      if (area.StartsWith("2")) {
-        area = area.Substring(1, 2);
-      } else {
-        area = "09";
-      }
+      var orgUnitCode = transaction.Payload.Get<string>("orgUnitCode");
 
       return new VoucherCreationFields {
-        LedgerNo = area,
+        LedgerNo = orgUnitCode.StartsWith("2") ? orgUnitCode.Substring(1, 2) : "09",
         SourceSystemCode = guide.SourceSystemCode,
         OperationTypeCode = guide.OperationTypeCode,
         VoucherTypeCode = guide.VoucherTypeCode,
+        OrgUnitCode = orgUnitCode,
         AccountingDate = transaction.ApplicationDate,
         Concept = transaction.Description,
         Movements = processingResult.Movements

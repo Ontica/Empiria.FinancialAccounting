@@ -35,6 +35,11 @@ namespace Empiria.FinancialAccounting.Vouchers.Adapters {
     } = string.Empty;
 
 
+    public string OrgUnitCode {
+      get; set;
+    } = string.Empty;
+
+
     public DateTime AccountingDate {
       get; set;
     }

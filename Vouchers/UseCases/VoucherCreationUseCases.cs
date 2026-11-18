@@ -65,7 +65,7 @@ namespace Empiria.FinancialAccounting.Vouchers.UseCases {
         LedgerUID = ledger.UID,
         TransactionTypeUID = TransactionType.ParseWithCode(fields.OperationTypeCode).UID,
         VoucherTypeUID = VoucherType.ParseWithCode(fields.VoucherTypeCode).UID,
-        FunctionalAreaId = -1
+        FunctionalAreaId = FunctionalArea.ParseActive(fields.OrgUnitCode, fields.AccountingDate).Id
       };
     }
 
