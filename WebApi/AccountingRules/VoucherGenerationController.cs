@@ -31,9 +31,9 @@ namespace Empiria.FinancialAccounting.WebApi.AccountingRules {
 
         var transaction = FinancialTransaction.Parse(transactionId);
 
-        var result = service.GenerateVoucher(transaction);
+        int voucherId = service.GenerateVoucher(transaction);
 
-        return new SingleObjectModel(base.Request, result);
+        return new SingleObjectModel(base.Request, voucherId);
       }
     }
 
