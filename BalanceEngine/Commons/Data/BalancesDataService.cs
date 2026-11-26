@@ -53,20 +53,20 @@ namespace Empiria.FinancialAccounting.BalanceEngine.Data {
 
     static private List<TrialBalanceEntry> GetTrialBalanceEntries(BalancesSqlClauses clauses) {
       var operation = DataOperation.Parse("@qryTrialBalance",
-                            DataCommonMethods.FormatSqlDbDate(clauses.StoredInitialBalanceSet.BalancesDate),
+                            DataCommonMethods.FormatSqlDbDate(clauses.StoredInitialBalanceSet.BalancesDate), //0
                             DataCommonMethods.FormatSqlDbDate(clauses.FromDate),
                             DataCommonMethods.FormatSqlDbDate(clauses.ToDate),
-                            clauses.StoredInitialBalanceSet.Id,
+                            clauses.StoredInitialBalanceSet.Id, //3
                             clauses.Fields,
-                            clauses.Filters,
+                            clauses.Filters,//5
                             clauses.AccountFilters,
-                            clauses.Where,
+                            clauses.Where, //7
                             clauses.Ordering,
                             clauses.InitialFields,
-                            clauses.InitialGrouping,
+                            clauses.InitialGrouping,//10
                             clauses.AccountsChart.Id,
                             clauses.AverageBalance,
-                            clauses.RefusedVouchersFilter
+                            clauses.RefusedVouchersFilter //13
                             );
 
       return DataReader.GetPlainObjectList<TrialBalanceEntry>(operation);

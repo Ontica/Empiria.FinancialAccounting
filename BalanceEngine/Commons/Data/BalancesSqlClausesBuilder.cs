@@ -54,7 +54,8 @@ namespace Empiria.FinancialAccounting.BalanceEngine.Data {
         sqlClauses.Where = GetWhereClause();
         sqlClauses.Ordering = GetOrderClause();
         sqlClauses.AverageBalance = GetAverageBalance();
-
+        sqlClauses.RefusedVouchersFilter = GetRefusedVouchersFilter(sqlClauses);
+        
         return sqlClauses;
       }
 
@@ -74,7 +75,7 @@ namespace Empiria.FinancialAccounting.BalanceEngine.Data {
         } else {
           sqlClauses.FromDate = _query.InitialPeriod.FromDate;
           sqlClauses.ToDate = _query.InitialPeriod.ToDate;
-          GetDateClausesForRefusedVouchers(sqlClauses);
+          GetRefusedVouchersDateClauses(sqlClauses);
         }
 
         // Start on Jan 2nd because Jan 1st 2022 was used for initial balances loading
@@ -112,19 +113,36 @@ namespace Empiria.FinancialAccounting.BalanceEngine.Data {
       }
 
 
-      private void GetDateClausesForRefusedVouchers(BalancesSqlClauses sqlClauses) {
+      private void GetRefusedVouchersDateClauses(BalancesSqlClauses sqlClauses) {
 
-        if (_query.TrialBalanceType != TrialBalanceType.BalanzaMes13 &&
-            _query.InitialPeriod.FromDate == new DateTime(_query.InitialPeriod.FromDate.Year, 01, 01)) {
+        if (_query.TrialBalanceType == TrialBalanceType.BalanzaMes13) {
 
-          sqlClauses.FromDate = _query.InitialPeriod.FromDate.AddDays(1);
+          if (_query.InitialPeriod.ToDate < new DateTime(2025, 12, 31)) {
+
+            Assertion.EnsureFailed("La balanza mes trece solo aplica a partir del cierre de 2025");
+          
+          } else if (_query.InitialPeriod.ToDate == new DateTime(_query.InitialPeriod.ToDate.Year, 12, 31)) {
+
+            sqlClauses.ToDate = _query.InitialPeriod.ToDate.AddDays(2);
+          }
         }
-        
-        if (_query.TrialBalanceType == TrialBalanceType.BalanzaMes13 &&
-            _query.InitialPeriod.ToDate == new DateTime(_query.InitialPeriod.ToDate.Year, 12, 31)) {
+      }
 
-          sqlClauses.ToDate = _query.InitialPeriod.ToDate.AddDays(1);
+
+      private string GetRefusedVouchersFilter(BalancesSqlClauses sqlClauses) {
+
+        if (_query.TrialBalanceType == TrialBalanceType.BalanzaMes13) {
+
+          return "AND ID_TIPO_POLIZA IN (30,33)";
+
+        } else if (_query.TrialBalanceType != TrialBalanceType.BalanzaMes13 &&
+                   _query.InitialPeriod.FromDate.Year >= 2026 &&
+                   _query.InitialPeriod.FromDate == new DateTime(_query.InitialPeriod.FromDate.Year, 1, 1)) {
+          
+          return "AND ID_TIPO_POLIZA NOT IN (30,33)";
         }
+
+        return string.Empty;
       }
 
 
