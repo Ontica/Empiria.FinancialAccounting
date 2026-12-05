@@ -79,6 +79,9 @@ namespace Empiria.FinancialAccounting.AccountingRules {
         case "Amount":
           return context.Entry.Get<decimal>("amount");
 
+        case "Total":
+          return context.Transaction.Payload.Get<decimal>("total");
+
         default:
           throw Assertion.EnsureNoReachThisCode(
               $"Unrecognized accounting amount source '{source}'.");
@@ -86,8 +89,7 @@ namespace Empiria.FinancialAccounting.AccountingRules {
     }
 
 
-    private string ResolveString(string source,
-                                 AccountingRuleContext context) {
+    private string ResolveString(string source, AccountingRuleContext context) {
 
       if (string.IsNullOrWhiteSpace(source)) {
         return string.Empty;
@@ -104,8 +106,14 @@ namespace Empiria.FinancialAccounting.AccountingRules {
         case "AreaCode":
           return context.Entry.Get<string>("orgUnitCode");
 
+        case "OrgUnitCode":
+          return context.Transaction.Payload.Get<string>("orgUnitCode");
+
         case "PayeeSubledgerAccountNo":
           return context.Transaction.Payload.Get<string>("payeeSubledgerAccountNo");
+
+        case "DebtorSubledgerAccountNo":
+          return context.Transaction.Payload.Get<string>("debtorSubledgerAccountNo");
 
         default:
           throw Assertion.EnsureNoReachThisCode(

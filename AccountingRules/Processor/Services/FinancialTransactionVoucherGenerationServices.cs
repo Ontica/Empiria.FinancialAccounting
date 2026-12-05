@@ -95,6 +95,10 @@ namespace Empiria.FinancialAccounting.AccountingRules.Processor.Services {
         case "PAGO":
           return new PaymentTransactionProcessor().Process(transaction);
 
+
+        case "GASTOS_POR_COMPROBAR":
+          return new ExpenseAdvanceProcessor().Process(transaction);
+
         default:
           throw Assertion.EnsureNoReachThisCode(
               $"Unsupported financial transaction type '{transaction.TransactionType.Key}'.");

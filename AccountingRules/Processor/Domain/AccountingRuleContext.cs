@@ -17,6 +17,11 @@ namespace Empiria.FinancialAccounting.AccountingRules {
   /// <summary>Holds a financial transaction and one of its associated entries.</summary>
   public class AccountingRuleContext {
 
+    internal AccountingRuleContext(FinancialTransaction transaction) : this(transaction, transaction.Payload) {
+      // no-op
+    }
+
+
     internal AccountingRuleContext(FinancialTransaction transaction, JsonObject entry) {
 
       Assertion.Require(transaction, nameof(transaction));
