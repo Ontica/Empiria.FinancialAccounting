@@ -30,12 +30,7 @@ namespace Empiria.FinancialAccounting.AccountingRules {
         result.SetVoucherTypeCode(rule.VoucherTypeCode);
       }
 
-      foreach (AccountingRuleEntry ruleEntry in rule.Entries.OrderBy(x => x.Position)) {
-
-        VoucherMovementFields movement = CreateMovement(ruleEntry, context);
-
-        result.AddMovement(movement);
-      }
+      ProcessEntries(rule.Entries, context, result);
     }
 
 
@@ -72,6 +67,44 @@ namespace Empiria.FinancialAccounting.AccountingRules {
       }
 
       return movement;
+    }
+
+
+    internal void ProcessByRole(AccountingRule rule,
+                                string roleCode,
+                                AccountingRuleContext context,
+                                AccountingRuleProcessingResult result) {
+
+      Assertion.Require(rule, nameof(rule));
+      Assertion.Require(roleCode, nameof(roleCode));
+      Assertion.Require(context, nameof(context));
+      Assertion.Require(result, nameof(result));
+
+      var entries = rule.Entries.FindAll(x => x.RoleCode == roleCode);
+
+      if (entries.Count == 0) {
+
+        result.AddPendingItem(
+            $"Accounting rule '{rule.Code}' has no entries " +
+            $"with role '{roleCode}'.");
+
+        return;
+      }
+
+      ProcessEntries(entries, context, result);
+    }
+
+
+    private void ProcessEntries(FixedList<AccountingRuleEntry> entries,
+                                AccountingRuleContext context,
+                                AccountingRuleProcessingResult result) {
+
+      foreach (AccountingRuleEntry ruleEntry in entries.OrderBy(x => x.Position)) {
+
+        VoucherMovementFields movement = CreateMovement(ruleEntry, context);
+
+        result.AddMovement(movement);
+      }
     }
 
 

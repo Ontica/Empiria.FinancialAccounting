@@ -1,5 +1,4 @@
-﻿
-/* Empiria Financial *****************************************************************************************
+﻿/* Empiria Financial *****************************************************************************************
 *                                                                                                            *
 *  Module   : Financial Accounting Rules                   Component : Domain Layer                          *
 *  Assembly : FinancialAccounting.AccountingRules.dll      Pattern   : Service provider                      *
