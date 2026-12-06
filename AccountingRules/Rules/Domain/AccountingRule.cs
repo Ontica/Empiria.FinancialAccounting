@@ -125,6 +125,12 @@ namespace Empiria.FinancialAccounting.AccountingRules {
     }
 
 
+    public string VoucherTypeCode {
+      get {
+        return ExtData.Get("voucherTypeCode", string.Empty);
+      }
+    }
+
     public FixedList<AccountingRuleEntry> Entries {
       get {
         return _entries.Value.ToFixedList();

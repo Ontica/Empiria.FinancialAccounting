@@ -46,6 +46,11 @@ namespace Empiria.FinancialAccounting.AccountingRules {
       }
     }
 
+
+    internal string VoucherTypeCode {
+      get; private set;
+    } = string.Empty;
+
     #endregion Properties
 
     #region Methods
@@ -61,6 +66,24 @@ namespace Empiria.FinancialAccounting.AccountingRules {
       Assertion.Require(message, nameof(message));
 
       _pendingItems.Add(message);
+    }
+
+
+    internal void SetVoucherTypeCode(string voucherTypeCode) {
+
+      Assertion.Require(voucherTypeCode, nameof(voucherTypeCode));
+
+      if (string.IsNullOrWhiteSpace(VoucherTypeCode)) {
+
+        VoucherTypeCode = voucherTypeCode;
+        return;
+      }
+
+      if (VoucherTypeCode != voucherTypeCode) {
+
+        AddPendingItem($"Incompatible voucher types: " +
+                       $"'{VoucherTypeCode}' and '{voucherTypeCode}'.");
+      }
     }
 
     #endregion Methods

@@ -26,6 +26,10 @@ namespace Empiria.FinancialAccounting.AccountingRules {
       Assertion.Require(context, nameof(context));
       Assertion.Require(result, nameof(result));
 
+      if (!string.IsNullOrWhiteSpace(rule.VoucherTypeCode)) {
+        result.SetVoucherTypeCode(rule.VoucherTypeCode);
+      }
+
       foreach (AccountingRuleEntry ruleEntry in rule.Entries.OrderBy(x => x.Position)) {
 
         VoucherMovementFields movement = CreateMovement(ruleEntry, context);
