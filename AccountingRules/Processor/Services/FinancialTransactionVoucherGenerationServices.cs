@@ -100,6 +100,9 @@ namespace Empiria.FinancialAccounting.AccountingRules.Processor.Services {
         case "GASTOS_POR_COMPROBAR":
           return new ExpenseAdvanceProcessor().Process(transaction);
 
+        case "COMPROBACION_DE_GASTOS":
+          return new ExpenseReportProcessor().Process(transaction);
+
         default:
           throw Assertion.EnsureNoReachThisCode(
               $"Unsupported financial transaction type '{transaction.TransactionType.Key}'.");
