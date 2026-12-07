@@ -47,6 +47,13 @@ namespace Empiria.FinancialAccounting.AccountingRules {
     }
 
 
+    public string IsrResicoWithholdingAccount {
+      get {
+        return _extData.Get("isrResicoWithholdingAccount", string.Empty);
+      }
+    }
+
+
     public string IsrWithholdingAccount {
       get {
         return _extData.Get("isrWithholdingAccount", string.Empty);

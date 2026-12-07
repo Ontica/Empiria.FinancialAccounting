@@ -24,7 +24,14 @@ namespace Empiria.FinancialAccounting.AccountingRules {
 
       Assertion.Require(bill, nameof(bill));
 
+      IssuerFiscalRegimeCode = bill.Get("issuerFiscalRegimeCode", string.Empty);
+
       _taxes = bill.GetFixedList<JsonObject>("taxes");
+    }
+
+
+    internal string IssuerFiscalRegimeCode {
+      get;
     }
 
     internal decimal TransferredVat {
