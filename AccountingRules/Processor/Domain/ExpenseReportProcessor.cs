@@ -130,9 +130,11 @@ namespace Empiria.FinancialAccounting.AccountingRules {
 
         var expenseEntries = rule.Entries.FindAll(x => x.RoleCode == "EXPENSE");
 
-        if (expenseEntries.Any(x => !string.IsNullOrWhiteSpace(x.SubledgerAccountSource))) {
+        if (expenseEntries.Any(x => x.SubledgerAccountSource == "PayeeSubledgerAccountNo") &&
+                                   !transaction.Payload.HasValue("payeeSubledgerAccountNo")) {
 
-          result.AddPendingItem($"Expense report for accounting rule '{rule.Code}' requires a subledger account.");
+          result.AddPendingItem($"Expense report for accounting rule '{rule.Code}' " +
+                                $"requires a payee subledger account.");
 
           continue;
         }
