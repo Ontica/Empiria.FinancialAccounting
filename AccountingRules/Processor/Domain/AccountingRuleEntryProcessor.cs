@@ -119,6 +119,9 @@ namespace Empiria.FinancialAccounting.AccountingRules {
         case "Total":
           return context.Transaction.Payload.Get<decimal>("total");
 
+        case "RefundAmount":
+          return context.Transaction.Payload.Get<decimal>("refundAmount");
+
         default:
           throw Assertion.EnsureNoReachThisCode(
               $"Unrecognized accounting amount source '{source}'.");

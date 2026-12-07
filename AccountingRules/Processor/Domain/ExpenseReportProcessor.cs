@@ -49,11 +49,73 @@ namespace Empiria.FinancialAccounting.AccountingRules {
 
       new AccountingRuleEntryProcessor().Process(settlementRule, context, result);
 
+      if (result.HasPendingItems) {
+        return result;
+      }
+
+      ProcessRefund(guide, context, result);
+
       return result;
     }
 
 
     #region Helpers
+
+    private AccountingRule FindRefundRule(AccountingGuide guide,
+                                          AccountingRuleContext context,
+                                          AccountingRuleProcessingResult result) {
+
+      JsonObject payload = context.Transaction.Payload;
+
+      string debtorType = payload.Get<string>("debtorType");
+      string expenseType = payload.Get<string>("expenseType");
+      string officeType = payload.Get<string>("refundOfficeType");
+
+      DateTime applicationDate = context.Transaction.ApplicationDate.Date;
+
+      var candidates = guide.Rules.FindAll(x => x.Status == EntityStatus.Active &&
+                                                x.StartDate.Date <= applicationDate &&
+                                                x.EndDate.Date >= applicationDate &&
+                                                x.SelectorValues.Contains("MN_REFUND"));
+
+      foreach (AccountingRule candidate in candidates) {
+
+        JsonObject conditions = candidate.Conditions;
+
+        if (conditions.ItemsCount != 3 ||
+            !conditions.HasValue("debtorType") ||
+            !conditions.HasValue("expenseType") ||
+            !conditions.HasValue("refundOfficeType")) {
+
+          result.AddPendingItem($"Accounting rule '{candidate.Code}' has unsupported conditions.");
+
+          return AccountingRule.Empty;
+        }
+      }
+
+      var matching = candidates.FindAll(x => x.Conditions.Get<string>("debtorType") == debtorType &&
+                                             x.Conditions.Get<string>("expenseType") == expenseType &&
+                                             x.Conditions.Get<string>("refundOfficeType") == officeType);
+
+      if (matching.Count == 1) {
+        return matching[0];
+      }
+
+      string description = $"Currency=MN, DebtorType={debtorType}, " +
+                           $"ExpenseType={expenseType}, OfficeType={officeType}.";
+
+      if (matching.Count == 0) {
+
+        result.AddPendingItem($"No expense refund accounting rule found. {description}");
+
+      } else {
+
+        result.AddPendingItem($"Multiple expense refund accounting rules found. {description}");
+      }
+
+      return AccountingRule.Empty;
+    }
+
 
     private AccountingRule FindRule(AccountingGuide guide,
                                     AccountingRuleContext context,
@@ -144,6 +206,26 @@ namespace Empiria.FinancialAccounting.AccountingRules {
     }
 
 
+    private void ProcessRefund(AccountingGuide guide,
+                               AccountingRuleContext context,
+                               AccountingRuleProcessingResult result) {
+
+      decimal refundAmount = context.Transaction.Payload.Get("refundAmount", 0m);
+
+      if (refundAmount == 0m) {
+        return;
+      }
+
+      AccountingRule rule = FindRefundRule(guide, context, result);
+
+      if (rule.IsEmptyInstance) {
+        return;
+      }
+
+      new AccountingRuleEntryProcessor().Process(rule, context, result);
+    }
+
+
     private bool ValidateTransaction(AccountingRuleContext context,
                                      AccountingRuleProcessingResult result) {
 
@@ -169,8 +251,7 @@ namespace Empiria.FinancialAccounting.AccountingRules {
         result.AddPendingItem("The transaction organizational unit is required.");
       }
 
-      string currencyISOCode =
-          payload.Get("currencyISOCode", string.Empty);
+      string currencyISOCode = payload.Get("currencyISOCode", string.Empty);
 
       if (currencyISOCode != "MXN") {
 
@@ -193,9 +274,30 @@ namespace Empiria.FinancialAccounting.AccountingRules {
         result.AddPendingItem("Advance and settlement amounts must be greater than zero.");
       }
 
-      if (advanceAmount != total || refundAmount != 0m) {
+      if (refundAmount < 0m) {
 
-        result.AddPendingItem("Expense reports with refunds or reimbursements are not supported yet.");
+        result.AddPendingItem("The refund amount cannot be negative.");
+      }
+
+      if (total > advanceAmount) {
+
+        result.AddPendingItem("Expense reports with reimbursements are not supported yet.");
+      }
+
+      if (advanceAmount != total + refundAmount) {
+
+        result.AddPendingItem("The advance amount does not match the expense report total " +
+                              "plus the refund amount.");
+      }
+
+      if (refundAmount > 0m) {
+
+        string officeType = payload.Get("refundOfficeType", string.Empty);
+
+        if (officeType != "Central" && officeType != "Promotion") {
+
+          result.AddPendingItem($"Unsupported refund office type '{officeType}'.");
+        }
       }
 
       var entries = payload.GetFixedList<JsonObject>("entries");
@@ -217,9 +319,8 @@ namespace Empiria.FinancialAccounting.AccountingRules {
 
       var bills = payload.GetFixedList<JsonObject>("bills");
 
-      if (bills.Any(x =>
-          x.GetFixedList<JsonObject>("taxes").Any(
-              t => t.Get("amount", 0m) != 0m))) {
+      if (bills.Any(x => x.GetFixedList<JsonObject>("taxes")
+                          .Any(y => y.Get("amount", 0m) != 0m))) {
 
         result.AddPendingItem("Expense reports with taxes are not supported yet.");
       }
