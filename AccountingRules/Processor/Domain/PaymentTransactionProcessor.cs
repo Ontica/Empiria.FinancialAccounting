@@ -88,53 +88,6 @@ namespace Empiria.FinancialAccounting.AccountingRules {
     }
 
 
-    private decimal GetTransferredVatAmount(JsonObject bill) {
-
-      var taxes = bill.GetFixedList<JsonObject>("taxes");
-
-      decimal amount = 0m;
-
-      foreach (JsonObject tax in taxes) {
-
-        if (tax.Get<string>("taxCode") != "002") {
-          continue;
-        }
-
-        if (tax.Get<string>("taxMethod") != "Traslado") {
-          continue;
-        }
-
-        amount += tax.Get<decimal>("amount");
-      }
-
-      return amount;
-    }
-
-
-    private decimal GetWithholdingAmount(JsonObject bill,
-                                     string taxCode) {
-
-      var taxes = bill.GetFixedList<JsonObject>("taxes");
-
-      decimal amount = 0m;
-
-      foreach (JsonObject tax in taxes) {
-
-        if (tax.Get<string>("taxMethod") != "Retencion") {
-          continue;
-        }
-
-        if (tax.Get<string>("taxCode") != taxCode) {
-          continue;
-        }
-
-        amount += tax.Get<decimal>("amount");
-      }
-
-      return amount;
-    }
-
-
     private void ProcessBills(FinancialTransaction transaction,
                               AccountingRuleProcessingResult result) {
 
@@ -152,28 +105,33 @@ namespace Empiria.FinancialAccounting.AccountingRules {
 
         string categoryCode = bill.Get<string>("billCategoryCode");
 
+        var taxes = new BillTaxAmounts(bill);
+
         switch (categoryCode) {
 
           case "BILL-CFDI-FE":
-            invoiceVatAmount += GetTransferredVatAmount(bill);
-            isrWithholdingAmount += GetWithholdingAmount(bill, "001");
-            vatWithholdingAmount += GetWithholdingAmount(bill, "002");
+            invoiceVatAmount += taxes.TransferredVat;
+            isrWithholdingAmount += taxes.WithheldIsr;
+            vatWithholdingAmount += taxes.WithheldVat;
 
             break;
 
           case "BILL-CFDI-NC":
             creditNoteAmount += bill.Get<decimal>("subtotal");
-            creditNoteVatAmount += GetTransferredVatAmount(bill);
+            creditNoteVatAmount += taxes.TransferredVat;
+
             break;
 
           case "BILL-CFDI-PENALTY":
             penaltyAmount += bill.Get<decimal>("subtotal");
-            creditNoteVatAmount += GetTransferredVatAmount(bill);
+            creditNoteVatAmount += taxes.TransferredVat;
+
             break;
 
           default:
             result.AddPendingItem(
                 $"Accounting processing for bill category '{categoryCode}' is not implemented.");
+
             break;
         }
       }
