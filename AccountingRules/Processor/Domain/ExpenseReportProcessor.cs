@@ -15,6 +15,7 @@ using Empiria.Json;
 using Empiria.StateEnums;
 
 using Empiria.FinancialAccounting.Transactions;
+using Empiria.FinancialAccounting.Vouchers.Adapters;
 
 namespace Empiria.FinancialAccounting.AccountingRules {
 
@@ -33,7 +34,18 @@ namespace Empiria.FinancialAccounting.AccountingRules {
         return result;
       }
 
-      var guide = AccountingGuide.ParseWithCode(transaction.TransactionType.Key);
+      var guide = AccountingGuide.ParseWithCode(
+          transaction.TransactionType.Key);
+
+      BillTaxAccumulator taxes = ResolveTaxes(guide, transaction, result);
+
+      if (result.HasPendingItems) {
+        return result;
+      }
+
+      if (!ValidateSettlementAmount(transaction, taxes, result)) {
+        return result;
+      }
 
       AccountingRule settlementRule = FindRule(guide, context, result);
 
@@ -47,7 +59,14 @@ namespace Empiria.FinancialAccounting.AccountingRules {
         return result;
       }
 
-      new AccountingRuleEntryProcessor().Process(settlementRule, context, result);
+      ProcessTaxes(guide, transaction, taxes, result);
+
+      if (result.HasPendingItems) {
+        return result;
+      }
+
+      new AccountingRuleEntryProcessor().Process(
+          settlementRule, context, result);
 
       if (result.HasPendingItems) {
         return result;
@@ -58,8 +77,33 @@ namespace Empiria.FinancialAccounting.AccountingRules {
       return result;
     }
 
-
     #region Helpers
+
+    private void AddTaxMovement(
+    FinancialTransaction transaction,
+    AccountingRuleProcessingResult result,
+    string accountNo,
+    string subledgerAccountNo,
+    decimal debitAmount,
+    decimal creditAmount) {
+
+      JsonObject payload = transaction.Payload;
+
+      result.AddMovement(new VoucherMovementFields {
+
+        LedgerAccountNo = accountNo,
+        SubledgerAccountNo = subledgerAccountNo,
+        ResponsibilityAreaCode = payload.Get<string>("orgUnitCode"),
+        BudgetAccountCode = string.Empty,
+        BudgetControlNo = string.Empty,
+        CurrencyISOCode = payload.Get<string>("currencyISOCode"),
+        ExchangeRate = payload.Get<decimal>("exchangeRate"),
+        Concept = transaction.Description,
+        DebitAmount = debitAmount,
+        CreditAmount = creditAmount
+      });
+    }
+
 
     private AccountingRule FindRefundRule(AccountingGuide guide,
                                           AccountingRuleContext context,
@@ -226,6 +270,121 @@ namespace Empiria.FinancialAccounting.AccountingRules {
     }
 
 
+    private void ProcessTaxes(AccountingGuide guide,
+                              FinancialTransaction transaction,
+                              BillTaxAccumulator taxes,
+                              AccountingRuleProcessingResult result) {
+
+      AccountingGuideAccounts accounts = guide.Accounts;
+
+      if (taxes.TransferredVat > 0m) {
+
+        if (string.IsNullOrWhiteSpace(accounts.VatCreditableAccount) ||
+            string.IsNullOrWhiteSpace(accounts.VatSubledgerAccount)) {
+
+          result.AddPendingItem("The creditable VAT accounting account and " +
+                                "subledger account are required.");
+
+          return;
+        }
+
+        AddTaxMovement(transaction, result,
+                       accounts.VatCreditableAccount,
+                       accounts.VatSubledgerAccount,
+                       taxes.TransferredVat, 0m);
+      }
+
+      foreach (var withholding in taxes.Withholdings) {
+
+        AddTaxMovement(transaction, result,
+                       withholding.Key,
+                       string.Empty,
+                       0m, withholding.Value);
+      }
+    }
+
+
+    private BillTaxAccumulator ResolveTaxes(AccountingGuide guide,
+                                            FinancialTransaction transaction,
+                                            AccountingRuleProcessingResult result) {
+
+      var accumulator = new BillTaxAccumulator(guide.Accounts);
+
+      var bills = transaction.Payload.GetFixedList<JsonObject>("bills");
+
+      foreach (JsonObject bill in bills) {
+
+        string categoryCode = bill.Get<string>("billCategoryCode");
+
+        if (categoryCode != "BILL-CFDI-FE") {
+
+          result.AddPendingItem($"Expense report bill category '{categoryCode}' is not supported yet.");
+
+          continue;
+        }
+
+        var taxEntries = bill.GetFixedList<JsonObject>("taxes");
+
+        foreach (JsonObject tax in taxEntries) {
+
+          decimal amount = tax.Get<decimal>("amount");
+
+          if (amount == 0m) {
+            continue;
+          }
+
+          string code = tax.Get<string>("taxCode");
+          string method = tax.Get<string>("taxMethod");
+
+          bool supported = (code == "002" && method == "Traslado") ||
+                           (code == "002" && method == "Retencion") ||
+                           (code == "001" && method == "Retencion");
+
+          if (!supported || amount < 0m) {
+
+            result.AddPendingItem($"Unsupported expense report tax. " +
+                                  $"Code={code}, Method={method}, Amount={amount}.");
+          }
+        }
+
+        if (result.HasPendingItems) {
+          return accumulator;
+        }
+
+        accumulator.Add(new BillTaxAmounts(bill), result);
+      }
+
+      return accumulator;
+    }
+
+
+    private bool ValidateSettlementAmount(FinancialTransaction transaction,
+                                          BillTaxAccumulator taxes,
+                                          AccountingRuleProcessingResult result) {
+
+      JsonObject payload = transaction.Payload;
+
+      var entries = payload.GetFixedList<JsonObject>("entries");
+
+      decimal expenseAmount = entries.Sum(x => x.Get<decimal>("amount"));
+
+      decimal expectedTotal = expenseAmount + taxes.TransferredVat - taxes.TotalWithholdings;
+
+      decimal total = payload.Get<decimal>("total");
+
+      if (expectedTotal != total) {
+
+        result.AddPendingItem($"Expense report amounts do not match. " +
+                              $"Expenses={expenseAmount}, " +
+                              $"VAT={taxes.TransferredVat}, " +
+                              $"Withholdings={taxes.TotalWithholdings}, " +
+                              $"Expected={expectedTotal}, Total={total}.");
+      }
+
+      return !result.HasPendingItems;
+    }
+
+
     private bool ValidateTransaction(AccountingRuleContext context,
                                      AccountingRuleProcessingResult result) {
 
@@ -310,19 +469,6 @@ namespace Empiria.FinancialAccounting.AccountingRules {
       if (entries.Any(x => x.Get("amount", 0m) <= 0m)) {
 
         result.AddPendingItem("Budget entry amounts must be greater than zero.");
-      }
-
-      if (entries.Sum(x => x.Get("amount", 0m)) != total) {
-
-        result.AddPendingItem("Budget entry amounts do not match the expense report total.");
-      }
-
-      var bills = payload.GetFixedList<JsonObject>("bills");
-
-      if (bills.Any(x => x.GetFixedList<JsonObject>("taxes")
-                          .Any(y => y.Get("amount", 0m) != 0m))) {
-
-        result.AddPendingItem("Expense reports with taxes are not supported yet.");
       }
 
       return !result.HasPendingItems;
